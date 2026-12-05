@@ -1,3 +1,5 @@
+use std::slice::from_ref;
+
 use textlint_v8::{LintFix, Textlint, third_party_notices};
 
 #[test]
@@ -91,7 +93,7 @@ fn fixes_text_and_formats_results() {
     );
 
     let diff = textlint
-        .format_fix_results_with_color(std::slice::from_ref(&fixed), "diff", false)
+        .format_fix_results_with_color(from_ref(&fixed), "diff", false)
         .unwrap();
     assert!(diff.contains("- 特殊　空白"));
     assert!(diff.contains("+ 特殊 空白"));
@@ -102,7 +104,7 @@ fn fixes_text_and_formats_results() {
 
     let lint = textlint.lint("本文 😀", "sample.md").unwrap();
     let pretty = textlint
-        .format_lint_results_with_color(std::slice::from_ref(&lint), "pretty-error", false)
+        .format_lint_results_with_color(from_ref(&lint), "pretty-error", false)
         .unwrap();
     assert!(pretty.contains("本文 😀"));
     assert!(pretty.contains("@0x6b/no-emoji"));

@@ -199,11 +199,12 @@ impl Textlint {
                 ("__gunzipKuromojinDictionaryPart", Function::new(scope, gunzip_dictionary_part)),
                 ("__decodeUtf8", Function::new(scope, decode_utf8)),
             ] {
-                let installed = v8::String::new(scope, name)
-                    .zip(function)
-                    .and_then(|(key, function)| {
-                        context.global(scope).set(scope, key.into(), function.into())
-                    });
+                let installed =
+                    v8::String::new(scope, name)
+                        .zip(function)
+                        .and_then(|(key, function)| {
+                            context.global(scope).set(scope, key.into(), function.into())
+                        });
                 if installed != Some(true) {
                     return Err(Error::V8 {
                         operation: "install a dictionary bridge function",

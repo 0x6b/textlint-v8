@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use node_semver::{Range, Version};
-use reqwest::Client;
+use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize)]
@@ -79,9 +79,9 @@ struct PendingDependency {
 }
 
 async fn fetch_registry_package(client: &Client, name: &str) -> Result<RegistryPackage> {
-    let mut url = reqwest::Url::parse("https://registry.npmjs.org/")?;
+    let mut url = Url::parse("https://registry.npmjs.org/")?;
     url.path_segments_mut()
-        .map_err(|_| anyhow::anyhow!("npm registry URL cannot be a base URL"))?
+        .map_err(|()| anyhow!("npm registry URL cannot be a base URL"))?
         .push(name);
     client
         .get(url)
@@ -128,11 +128,7 @@ pub async fn resolve_lockfile(client: &Client, manifest: &PackageManifest) -> Re
     let mut pending = manifest
         .requirements()
         .into_iter()
-        .map(|(name, requirement)| PendingDependency {
-            parent: None,
-            name,
-            requirement,
-        })
+        .map(|(name, requirement)| PendingDependency { parent: None, name, requirement })
         .collect::<VecDeque<_>>();
 
     while let Some(dependency) = pending.pop_front() {
@@ -200,15 +196,11 @@ pub async fn resolve_lockfile(client: &Client, manifest: &PackageManifest) -> Re
                 dependencies: BTreeMap::new(),
             },
         );
-        pending.extend(
-            requirements
-                .into_iter()
-                .map(|(name, requirement)| PendingDependency {
-                    parent: Some(id.clone()),
-                    name,
-                    requirement,
-                }),
-        );
+        pending.extend(requirements.into_iter().map(|(name, requirement)| PendingDependency {
+            parent: Some(id.clone()),
+            name,
+            requirement,
+        }));
     }
     Ok(lock)
 }
