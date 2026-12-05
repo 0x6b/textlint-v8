@@ -5,7 +5,6 @@ edition = "2024"
 description = "Standalone textlint runner powered by V8 with an opinionated set of embedded rules"
 license = "MIT"
 repository = "https://github.com/0x6b/textlint-v8"
-homepage = "https://github.com/0x6b/textlint-v8"
 documentation = "https://docs.rs/textlint-v8"
 readme = "README.md"
 keywords = ["textlint", "lint", "markdown", "v8", "japanese"]
