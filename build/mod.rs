@@ -39,7 +39,8 @@ pub fn run() -> Result<()> {
     };
 
     println!("cargo:rerun-if-env-changed=TEXTLINT_V8_UPDATE_LOCKFILE");
-    for path in ["build", "package.json", "textlint-v8.lock", "textlint-v8.config.json", "js", "resources"]
+    for path in
+        ["build", "package.json", "textlint-v8.lock", "textlint-v8.config.json", "js", "resources"]
     {
         println!("cargo:rerun-if-changed={path}");
     }

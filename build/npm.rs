@@ -8,7 +8,8 @@ use std::{
 use anyhow::{Context, Result, bail};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use flate2::read::GzDecoder;
-use reqwest::Client;
+use reqwest::{Client, Url};
+use serde_json::{from_slice, to_string_pretty};
 use sha2::{Digest, Sha512};
 use tar::Archive;
 
@@ -61,8 +62,7 @@ async fn load_tarball(
         return Ok(bytes);
     }
 
-    let parsed =
-        reqwest::Url::parse(url).with_context(|| format!("parse npm tarball URL {url}"))?;
+    let parsed = Url::parse(url).with_context(|| format!("parse npm tarball URL {url}"))?;
     if parsed.scheme() != "https" {
         bail!("npm tarball URL must use HTTPS: {url}");
     }
@@ -89,16 +89,10 @@ fn extract_tarball(bytes: &[u8], destination: &Path) -> Result<()> {
     let mut archive = Archive::new(GzDecoder::new(bytes));
     for entry in archive.entries().context("read npm tarball entries")? {
         let mut entry = entry.context("read npm tarball entry")?;
-        let path = entry
-            .path()
-            .context("read npm tarball entry path")?
-            .into_owned();
+        let path = entry.path().context("read npm tarball entry path")?.into_owned();
         let mut components = path.components();
         if !matches!(components.next(), Some(Component::Normal(_))) {
-            bail!(
-                "npm tarball entry has no package directory: {}",
-                path.display()
-            );
+            bail!("npm tarball entry has no package directory: {}", path.display());
         }
         let mut relative = PathBuf::new();
         for component in components {
@@ -112,10 +106,7 @@ fn extract_tarball(bytes: &[u8], destination: &Path) -> Result<()> {
         }
         let entry_type = entry.header().entry_type();
         if entry_type.is_symlink() || entry_type.is_hard_link() {
-            bail!(
-                "npm tarball contains an unsupported link: {}",
-                path.display()
-            );
+            bail!("npm tarball contains an unsupported link: {}", path.display());
         }
         let output = destination.join(&relative);
         if let Some(parent) = output.parent() {
@@ -152,11 +143,7 @@ fn preferred_packages(lock: &Lockfile) -> Result<BTreeMap<String, String>> {
     let mut counts = BTreeMap::<String, BTreeMap<String, usize>>::new();
     for package in lock.packages.values() {
         for (name, id) in &package.dependencies {
-            *counts
-                .entry(name.clone())
-                .or_default()
-                .entry(id.clone())
-                .or_default() += 1;
+            *counts.entry(name.clone()).or_default().entry(id.clone()).or_default() += 1;
         }
     }
     let mut preferred = lock.roots.clone();
@@ -165,9 +152,7 @@ fn preferred_packages(lock: &Lockfile) -> Result<BTreeMap<String, String>> {
             versions
                 .into_iter()
                 .max_by(|(left_id, left_count), (right_id, right_count)| {
-                    left_count
-                        .cmp(right_count)
-                        .then_with(|| left_id.cmp(right_id))
+                    left_count.cmp(right_count).then_with(|| left_id.cmp(right_id))
                 })
                 .expect("dependency version counts cannot be empty")
                 .0
@@ -179,10 +164,7 @@ fn preferred_packages(lock: &Lockfile) -> Result<BTreeMap<String, String>> {
             .get(id)
             .with_context(|| format!("locked npm package is missing: {id}"))?;
         if package.name != *name {
-            bail!(
-                "locked npm package {id} has unexpected name {}",
-                package.name
-            );
+            bail!("locked npm package {id} has unexpected name {}", package.name);
         }
     }
     Ok(preferred)
@@ -211,39 +193,27 @@ fn materialize_package(
         if child_scope.get(dependency_name) == Some(dependency_id) {
             continue;
         }
-        let dependency_path = destination
-            .join("node_modules")
-            .join(package_path(dependency_name)?);
-        materialize_package(
-            lock,
-            cache_dir,
-            dependency_id,
-            &dependency_path,
-            &child_scope,
-        )?;
+        let dependency_path = destination.join("node_modules").join(package_path(dependency_name)?);
+        materialize_package(lock, cache_dir, dependency_id, &dependency_path, &child_scope)?;
     }
     Ok(())
 }
 
 pub async fn install_dependencies(root: &Path, update_lockfile: bool) -> Result<()> {
-    let manifest: PackageManifest = serde_json::from_slice(
-        &read(root.join("package.json")).context("read package.json for npm install")?,
-    )
-    .context("parse package.json for npm install")?;
+    let manifest: PackageManifest =
+        from_slice(&read(root.join("package.json")).context("read package.json for npm install")?)
+            .context("parse package.json for npm install")?;
     let lock_path = root.join("textlint-v8.lock");
     let client = Client::new();
     let lock = if update_lockfile {
         let lock = resolve_lockfile(&client, &manifest).await?;
-        let mut contents =
-            serde_json::to_string_pretty(&lock).context("serialize textlint-v8.lock")?;
+        let mut contents = to_string_pretty(&lock).context("serialize textlint-v8.lock")?;
         contents.push('\n');
         write(&lock_path, contents).with_context(|| format!("write {}", lock_path.display()))?;
         lock
     } else {
-        serde_json::from_slice(
-            &read(&lock_path).with_context(|| format!("read {}", lock_path.display()))?,
-        )
-        .with_context(|| format!("parse {}", lock_path.display()))?
+        from_slice(&read(&lock_path).with_context(|| format!("read {}", lock_path.display()))?)
+            .with_context(|| format!("parse {}", lock_path.display()))?
     };
     if lock.version != 1 {
         bail!("unsupported textlint-v8.lock version: {}", lock.version);
