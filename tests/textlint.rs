@@ -1,4 +1,4 @@
-use textlint_v8::{Textlint, third_party_notices};
+use textlint_v8::{LintFix, Textlint, third_party_notices};
 
 #[test]
 fn reports_standalone_and_preset_rules() {
@@ -36,9 +36,45 @@ fn reports_standalone_and_preset_rules() {
     let second_result = textlint
         .lint("試したが失敗したが、再試行した。", "second.md")
         .unwrap();
-    assert!(second_result.messages.iter().any(|message| {
-        message.rule_id == "ja-technical-writing/no-doubled-conjunctive-particle-ga"
-    }));
+    let repeated_particle = second_result
+        .messages
+        .iter()
+        .find(|message| {
+            message.rule_id == "ja-technical-writing/no-doubled-conjunctive-particle-ga"
+        })
+        .unwrap();
+    assert!(repeated_particle.fix.is_none());
+}
+
+#[test]
+fn applies_one_lint_fix_to_original_markdown() {
+    let mut textlint = Textlint::new().unwrap();
+    let mut markdown = String::from("😀 三回試します。");
+    let result = textlint.lint(&markdown, "sample.md").unwrap();
+    let diagnostic = result
+        .messages
+        .into_iter()
+        .find(|message| message.rule_id == "ja-technical-writing/arabic-kanji-numbers")
+        .unwrap();
+    assert_eq!(diagnostic.range, [3, 4]);
+    let LintFix { range, text } = diagnostic.fix.unwrap();
+    assert_eq!(range, [3, 5]);
+
+    let [start, end] = range.map(|offset| {
+        let mut units = 0;
+        markdown
+            .char_indices()
+            .map(|(byte, ch)| (byte, ch.len_utf16()))
+            .chain([(markdown.len(), 0)])
+            .find_map(|(byte, width)| {
+                let boundary = (units == offset).then_some(byte);
+                units += width;
+                boundary
+            })
+            .unwrap()
+    });
+    markdown.replace_range(start..end, &text);
+    assert_eq!(markdown, "😀 3回試します。");
 }
 
 #[test]
