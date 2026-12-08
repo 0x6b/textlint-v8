@@ -49,6 +49,22 @@ fn reports_standalone_and_preset_rules() {
 }
 
 #[test]
+fn prefers_desumasu_in_lists() {
+    let mut textlint = Textlint::new().unwrap();
+    for (ending, expected_lines) in [("です。", vec![]), ("である。", vec![5])] {
+        let markdown = format!("# 設定方法である\n\nこれが手順です。\n\n- これが手順{ending}\n");
+        let result = textlint.lint(&markdown, "sample.md").unwrap();
+        let lines: Vec<_> = result
+            .messages
+            .iter()
+            .filter(|message| message.rule_id == "ja-technical-writing/no-mix-dearu-desumasu")
+            .map(|message| message.line)
+            .collect();
+        assert_eq!(lines, expected_lines, "ending: {ending}");
+    }
+}
+
+#[test]
 fn applies_one_lint_fix_to_original_markdown() {
     let mut textlint = Textlint::new().unwrap();
     let mut markdown = String::from("😀 三回試します。");
