@@ -138,5 +138,27 @@ fn embeds_third_party_notices() {
     assert!(notices.contains("Copyright 2014 Takuya Asano"));
     assert!(notices.contains("@textlint/kernel 16.1.4"));
     assert!(notices.contains("textlint-rule-preset-ai-words-ja 1.2.1"));
+    assert_eq!(notices.matches("[README.md]\nMIT © 0x6b").count(), 6);
+    assert!(notices.contains("Copyright (c) 2004 Shannon Moeller"));
     assert!(notices.contains("mecab-ipadic-2.7.0-20070801"));
+    assert!(notices.contains("Copyright 2000, 2001, 2002, 2003 Nara Institute of Science"));
+    assert!(notices.contains("Therefore, neither ICOT, the copyright holder"));
+    if cfg!(any(
+        all(
+            target_os = "linux",
+            target_env = "gnu",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ),
+        all(
+            target_os = "windows",
+            target_env = "msvc",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ),
+        all(target_os = "macos", target_arch = "aarch64")
+    )) {
+        assert!(notices.contains("RUSTY_V8 158.0.0 PREBUILT LICENSES AND NOTICES"));
+        assert!(
+            notices.contains("--- ICU ---\nhttps://chromium.googlesource.com/chromium/deps/icu/")
+        );
+    }
 }

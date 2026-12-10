@@ -14,6 +14,7 @@ after(() => rmSync(temp, { recursive: true, force: true }));
 const platform = `${process.platform}-${process.arch}`;
 const executable = process.platform === 'win32' ? 'textlint-v8.exe' : 'textlint-v8';
 const binary = resolve(process.env.TEXTLINT_V8_BINARY || join(root, 'target/debug', executable));
+const buildLog = resolve(process.env.TEXTLINT_V8_BUILD_LOG || join(root, 'target/cargo-build.jsonl'));
 const env = { ...process.env, npm_config_cache: join(temp, 'cache') };
 
 function run(command, args, options = {}) {
@@ -33,7 +34,7 @@ function success(command, args) {
 }
 
 test('packed packages work through npx without install scripts or registry access', async t => {
-  success(process.execPath, [join(root, 'build/package.mjs'), platform, binary, join(temp, 'packages')]);
+  success(process.execPath, [join(root, 'build/package.mjs'), platform, binary, buildLog, join(temp, 'packages')]);
   const tarballs = ['textlint-v8', `textlint-v8-${platform}`].map(name => {
     const packed = JSON.parse(success('npm', ['pack', join(temp, 'packages', name), '--json', '--ignore-scripts']));
     return join(temp, packed[0].filename);
@@ -42,6 +43,18 @@ test('packed packages work through npx without install scripts or registry acces
   const manifest = JSON.parse(readFileSync(join(temp, 'node_modules/@0x6b/textlint-v8/package.json')));
   const execute = (args, options) => run('npx', ['--offline', '@0x6b/textlint-v8', ...args], options);
 
+  await t.test('the native package includes the build’s third-party notices', () => {
+    const nativePackage = join(temp, `node_modules/@0x6b/textlint-v8-${platform}`);
+    const notice = readFileSync(join(nativePackage, 'THIRD_PARTY_NOTICES.txt'), 'utf8');
+    assert.match(notice, /RUSTY_V8 158\.0\.0 PREBUILT LICENSES AND NOTICES/);
+    assert.match(notice, /Deno Inspector: Node\.js Inspector PDL \(MIT\)/);
+    assert.match(notice, /Deno Inspector: Chrome DevTools Protocol PDL \(BSD-3-Clause\)/);
+    assert.match(notice, /EMBEDDED NPM PACKAGES/);
+    assert.match(notice, /Copyright \(c\) 2026 vvakame/);
+    assert.match(notice, /Copyright 2000, 2001, 2002, 2003 Nara Institute of Science/);
+    assert.match(notice, /Therefore, neither ICOT, the copyright holder/);
+    assert.match(readFileSync(join(nativePackage, 'LICENSE'), 'utf8'), /MIT License/);
+  });
   await t.test('version matches Cargo package', () => {
     const result = execute(['--version']);
     assert.equal(result.status, 0, result.stderr);

@@ -1,0 +1,7 @@
+{
+  "x86_64-unknown-linux-gnu": "b89ed93ae31c4ba66b3660b736df2a27f8e9382dceec70126f15b6b55f56bf07",
+  "aarch64-unknown-linux-gnu": "eaead801da73844edbf58aa0da8ff9bb82be4c27b4fc8a1f4342070e0c4ee5d0",
+  "aarch64-apple-darwin": "203e881127da14e928f4fff6de5433bfd6c93519828ee9c822786836f63bc358",
+  "x86_64-pc-windows-msvc": "1f40416716d248b3b14c2cb63124476b36c195838f75644d19eddbcacaa6694e",
+  "aarch64-pc-windows-msvc": "638bf3e29e8d223cebb1cbb4825aa9538e627cb11bc375c5bfb551978ba4be08"
+}

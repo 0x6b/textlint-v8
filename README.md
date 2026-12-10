@@ -24,19 +24,7 @@ npm installs a prebuilt native binary using platform-specific optional dependenc
 
 Supported npm targets are Linux x64/ARM64 (glibc, built on Ubuntu 24.04), macOS ARM64 (Apple Silicon), and Windows x64/ARM64 (MSVC, static CRT). Intel Macs and Alpine Linux/musl are not supported by these packages. Keep npm optional dependencies enabled.
 
-The packaging scripts and launcher template live in `build/`. Packaging is a separate step after the Cargo build, so normal Cargo builds do not require Node.js. To generate packages locally, build the native binary, then run the following with the matching platform (`linux-x64`, `linux-arm64`, `darwin-arm64`, `win32-x64`, or `win32-arm64`):
-
-```console
-cargo build --release --locked
-node build/package.mjs linux-x64 target/release/textlint-v8 target/npm
-npm pack ./target/npm/textlint-v8 --pack-destination target --ignore-scripts
-npm pack ./target/npm/textlint-v8-linux-x64 --pack-destination target --ignore-scripts
-TEXTLINT_V8_BINARY=target/release/textlint-v8 node --test build/package.test.mjs
-```
-
-For Windows x64 packages, build with `cargo build --release --locked --target x86_64-pc-windows-msvc` and set `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS` to `-C target-feature=+crt-static`, as the CI workflow does. For Windows ARM64, use target `aarch64-pc-windows-msvc` and `CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS` instead. Pass `target/<target>/release/textlint-v8.exe` to the packaging script and set `TEXTLINT_V8_BINARY` to that path when testing, using a matching native Node.js architecture. The generated native package includes `bin/textlint-v8.exe`; npm creates the Windows command shim for the launcher. CI builds and tests Windows ARM64 on the native `windows-11-arm` runner.
-
-Package versions and exact native dependency versions come from `Cargo.toml`. The separate root `package.json` remains private and is used only to build the embedded rules. The `Build npm packages` workflow builds and tests each native target and uploads npm tarballs on pull requests, pushes to `main`, version tags, or manual runs; it never publishes them. When publishing, publish all native packages before the launcher.
+Packaging runs after Cargo builds the native binary, so normal Cargo builds do not require Node.js. See [the distribution guide](./docs/distribution.md#build-npm-packages) to build and test npm packages for any of the five targets. The root `package.json` is private and is used only to build the embedded rules.
 
 ## Build
 
@@ -130,7 +118,7 @@ When using `textlint-v8` as a library, disable the default `cli` feature:
 
 ```toml
 [dependencies]
-textlint-v8 = { version = "0.5.1", default-features = false }
+textlint-v8 = { version = "0.5.2", default-features = false }
 ```
 
 ```rust
@@ -197,6 +185,8 @@ It is also made possible by [Rust](https://www.rust-lang.org/), [V8](https://v8.
 The original source code in this repository is licensed under the MIT License. See [LICENSE](./LICENSE) for details.
 
 Distributed binaries also contain third-party Rust crates, V8, bundled npm packages, and Kuromojin's IPADIC-derived dictionary under their respective licenses. Run `textlint-v8 --licenses` to print the license and attribution notices embedded in the binary.
+
+Distributors can copy `THIRD_PARTY_NOTICES.txt` directly from the Cargo build output without running the binary. See [the distribution guide](./docs/distribution.md) for how to find that file, which V8 archives it covers, and where to obtain the corresponding sources.
 
 ## Informal Benchmark
 

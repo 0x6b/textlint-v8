@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    env::var_os,
+    env::{home_dir, var_os},
     fmt::Write as _,
     fs::{canonicalize, read, read_dir, write},
     path::{Path, PathBuf},
@@ -166,10 +166,10 @@ fn append_rust_inventory(
 
 fn append_rust_notices(notices: &mut String, source_root: &Path) -> Result<()> {
     let cargo_home = var_os("CARGO_HOME").map_or_else(
-        || var_os("HOME").map(PathBuf::from).map(|home| home.join(".cargo")),
+        || home_dir().map(|home| home.join(".cargo")),
         |path| Some(PathBuf::from(path)),
     );
-    let cargo_home = cargo_home.context("neither CARGO_HOME nor HOME is set")?;
+    let cargo_home = cargo_home.context("neither CARGO_HOME nor the user home is available")?;
     let registry_sources = cargo_home.join("registry/src");
     append_rust_inventory(
         notices,
@@ -270,6 +270,15 @@ pub fn generate_notices(
             .context("Rust third-party notices are not UTF-8")?,
     );
     append_rust_notices(&mut notices, source_root)?;
+    let v8_archives: BTreeMap<&str, &str> = serde_json::from_str(include_str!(
+        "../resources/RUSTY_V8_PREBUILTS.json"
+    ))?;
+    if let Ok(target) = std::env::var("TARGET")
+        && let Some(sha256) = v8_archives.get(target.as_str())
+    {
+        writeln!(notices, "\n\nV8 prebuilt target: {target}\nExpected archive SHA-256: {sha256}\n")?;
+        notices.push_str(include_str!("../resources/RUSTY_V8_NOTICES.txt"));
+    }
     notices.push_str("\n\nEMBEDDED NPM PACKAGES\n=====================\n");
     for ((name, version), (license, package_dir, attribution)) in packages {
         writeln!(notices, "\n--- {name} {version} ({license}) ---")?;
@@ -297,9 +306,24 @@ pub fn generate_notices(
         }
         license_files.sort();
         if license_files.is_empty() {
-            notices.push_str(
-                "The package does not ship a separate license file. See the identified license text elsewhere in this notice.\n",
-            );
+            if name.starts_with("@0x6b/")
+                && license == "MIT"
+                && std::fs::read_to_string(package_dir.join("README.md"))
+                    .is_ok_and(|readme| readme.lines().any(|line| line.trim() == "MIT © 0x6b"))
+            {
+                notices.push_str("[README.md]\nMIT © 0x6b\nSee MIT License above.\n");
+                continue;
+            }
+            let upstream_license = match (name.as_str(), version.as_str(), license.as_str()) {
+                ("regx", "1.0.4", "MIT") => Some(include_str!("../resources/REGX_1.0.4_LICENSE.txt")),
+                ("prh", "5.4.4", "MIT") => Some(include_str!("../resources/PRH_5.4.4_LICENSE.txt")),
+                _ => None,
+            };
+            if let Some(upstream_license) = upstream_license {
+                notices.push_str(upstream_license);
+                continue;
+            }
+            notices.push_str("No separate license file was found in the package. Verify the upstream copyright and license notice before distribution.\n");
         }
         for path in license_files {
             writeln!(notices, "\n[{}]", path.file_name().unwrap().to_string_lossy())?;
